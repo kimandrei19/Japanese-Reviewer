@@ -1,0 +1,159 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Nihongo Study</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Shippori+Mincho:wght@500;700&family=Nunito:wght@400;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header>
+  <div class="seal jp" aria-hidden="true">愛</div>
+  <div>
+    <h1 class="jp">日本語 を べんきょう</h1>
+    <p>Your Japanese study corner. Pick a deck and practice.</p>
+  </div>
+</header>
+
+<main>
+  <nav class="tabs" id="decks" aria-label="Decks"></nav>
+  <div class="modes" id="modes">
+    <button data-mode="study" aria-pressed="true">Flashcards</button>
+    <button data-mode="quiz" aria-pressed="false">Quiz</button>
+  </div>
+  <section class="panel" id="panel"></section>
+</main>
+<footer> Made with love, Good Luck! </footer>
+
+<script>
+/* ---------- DATA: add your own words here ---------- */
+const kanaRomaji = "a i u e o ka ki ku ke ko sa shi su se so ta chi tsu te to na ni nu ne no ha hi fu he ho ma mi mu me mo ya yu yo ra ri ru re ro wa wo n".split(" ");
+const hira = "あいうえおかきくけこさしすせそたちつてとなにぬねのはひふへほまみむめもやゆよらりるれろわをん".split("");
+const kata = "アイウエオカキクケコサシスセソタチツテトナニヌネノハヒフヘホマミムメモヤユヨラリルレロワヲン".split("");
+
+const DECKS = {
+  hiragana: { name: "Hiragana", cards: hira.map((c, i) => ({ front: c, answer: kanaRomaji[i], sub: "" })) },
+  katakana: { name: "Katakana", cards: kata.map((c, i) => ({ front: c, answer: kanaRomaji[i], sub: "" })) },
+  vocab: {
+    name: "Vocabulary",
+    // [kanji, reading, romaji, meaning]
+    cards: [
+      ["水","みず","mizu","water"],["食べる","たべる","taberu","to eat"],
+      ["学校","がっこう","gakkou","school"],["先生","せんせい","sensei","teacher"],
+      ["友達","ともだち","tomodachi","friend"],["本","ほん","hon","book"],
+      ["猫","ねこ","neko","cat"],["犬","いぬ","inu","dog"],
+      ["日本語","にほんご","nihongo","Japanese language"],["愛","あい","ai","love"],
+      ["今日","きょう","kyou","today"],["山","やま","yama","mountain"],
+      ["花","はな","hana","flower"],["好き","すき","suki","to like"],
+      ["ありがとう","ありがとう","arigatou","thank you"]
+    ].map(([f, r, ro, m]) => ({ front: f, answer: m, sub: r + " · " + ro }))
+  }
+};
+
+/* ---------- STATE ---------- */
+let deckId = "hiragana", mode = "study";
+let order = [], idx = 0, flipped = false;
+let quiz = { i: 0, score: 0, list: [], locked: false };
+
+const $ = s => document.querySelector(s);
+const shuffle = a => { a = a.slice(); for (let i = a.length - 1; i > 0; i--) { const j = Math.random() * (i + 1) | 0; [a[i], a[j]] = [a[j], a[i]]; } return a; };
+const deck = () => DECKS[deckId].cards;
+
+/* ---------- RENDER ---------- */
+function renderTabs() {
+  $("#decks").innerHTML = Object.entries(DECKS).map(([id, d]) =>
+    `<button data-deck="${id}" aria-pressed="${id === deckId}">${d.name}</button>`).join("");
+}
+
+function startStudy() {
+  order = shuffle(deck().map((_, i) => i)); idx = 0; flipped = false; renderStudy();
+}
+
+function renderStudy() {
+  const c = deck()[order[idx]];
+  const hasSub = !!c.sub;
+  $("#panel").innerHTML = `
+    <div class="meta"><span>Card ${idx + 1} of ${order.length}</span><span>Tap the card to flip</span></div>
+    <div class="bar"><i style="width:${((idx + 1) / order.length) * 100}%"></i></div>
+    <div class="card ${flipped ? "flipped" : ""}" id="card" role="button" tabindex="0" aria-label="Flip card">
+      <div class="card-inner">
+        <div class="face front"><div class="big jp">${c.front}</div></div>
+        <div class="face back">
+          <div class="big">${c.answer}</div>
+          ${hasSub ? `<div class="sub jp">${c.sub}</div>` : ""}
+        </div>
+      </div>
+    </div>
+    <div class="row">
+      <button class="btn ghost" id="prev">Back</button>
+      <button class="btn ghost" id="shuf">Shuffle</button>
+      <button class="btn" id="next">Next card</button>
+    </div>`;
+  const flip = () => $("#card").classList.toggle("flipped");
+  $("#card").onclick = flip;
+  $("#card").onkeydown = e => { if (e.key === " " || e.key === "Enter") { e.preventDefault(); flip(); } };
+  $("#prev").onclick = () => { idx = (idx - 1 + order.length) % order.length; flipped = false; renderStudy(); };
+  $("#next").onclick = () => { idx = (idx + 1) % order.length; flipped = false; renderStudy(); };
+  $("#shuf").onclick = startStudy;
+}
+
+function startQuiz() {
+  quiz = { i: 0, score: 0, list: shuffle(deck()).slice(0, 10), locked: false };
+  renderQuiz();
+}
+
+function renderQuiz() {
+  if (quiz.i >= quiz.list.length) {
+    const pct = Math.round((quiz.score / quiz.list.length) * 100);
+    $("#panel").innerHTML = `
+      <div class="result">
+        <div class="big jp">${quiz.score} / ${quiz.list.length}</div>
+        <p>${pct >= 80 ? "Wonderful work! すごい!" : pct >= 50 ? "Good progress. Keep going!" : "Every round makes it stick. Try again!"}</p>
+        <div class="row"><button class="btn" id="again">Play again</button></div>
+      </div>`;
+    $("#again").onclick = startQuiz;
+    return;
+  }
+  const q = quiz.list[quiz.i];
+  const wrong = shuffle(deck().filter(c => c.answer !== q.answer)).slice(0, 3).map(c => c.answer);
+  const opts = shuffle([q.answer, ...wrong]);
+  $("#panel").innerHTML = `
+    <div class="meta"><span>Question ${quiz.i + 1} of ${quiz.list.length}</span><span>Score: ${quiz.score}</span></div>
+    <div class="bar"><i style="width:${(quiz.i / quiz.list.length) * 100}%"></i></div>
+    <div class="q"><div class="big jp">${q.front}</div></div>
+    <div class="opts">${opts.map(o => `<button class="opt" data-a="${o}">${o}</button>`).join("")}</div>
+    <p class="feedback" id="fb" aria-live="polite"></p>`;
+  quiz.locked = false;
+  document.querySelectorAll(".opt").forEach(b => b.onclick = () => {
+    if (quiz.locked) return; quiz.locked = true;
+    const ok = b.dataset.a === q.answer;
+    if (ok) quiz.score++;
+    document.querySelectorAll(".opt").forEach(x => {
+      x.disabled = true;
+      if (x.dataset.a === q.answer) x.classList.add("right");
+    });
+    if (!ok) b.classList.add("wrong");
+    $("#fb").textContent = ok ? "Correct!" : "Not quite. The answer is " + q.answer + ".";
+    setTimeout(() => { quiz.i++; renderQuiz(); }, ok ? 800 : 1600);
+  });
+}
+
+function refresh() {
+  renderTabs();
+  document.querySelectorAll("#modes button").forEach(b => b.setAttribute("aria-pressed", b.dataset.mode === mode));
+  mode === "study" ? startStudy() : startQuiz();
+}
+
+$("#decks").onclick = e => { const b = e.target.closest("button"); if (b) { deckId = b.dataset.deck; refresh(); } };
+$("#modes").onclick = e => { const b = e.target.closest("button"); if (b) { mode = b.dataset.mode; refresh(); } };
+document.onkeydown = e => {
+  if (mode !== "study") return;
+  if (e.key === "ArrowRight") $("#next")?.click();
+  if (e.key === "ArrowLeft") $("#prev")?.click();
+};
+refresh();
+</script>
+</body>
+</html>
